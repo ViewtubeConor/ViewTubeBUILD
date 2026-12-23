@@ -188,8 +188,11 @@ describe("Brain generation quality loop", () => {
     expect(result.fallbackReason).toBe("provider_error");
     expect(result.response.providerFailureNotice).toMatch(/HTTP 403/);
     expect(result.response.providerFailureNotice).toMatch(/billing/i);
-    expect(result.response.keyInsight).toMatch(/HTTP 403/);
-    expect(result.turn.assistantText).toMatch(/HTTP 403/);
+    expect(result.response.keyInsight).toBeTruthy();
+    expect(result.response.body).toBeTruthy();
+    expect(result.response.keyInsight).not.toMatch(/HTTP 403/);
+    expect(result.response.body).not.toMatch(/HTTP 403/);
+    expect(result.turn.assistantText).not.toMatch(/HTTP 403/);
   });
 
   it("returns a safe fallback and receipt when the initial model provider fails", async () => {

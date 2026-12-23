@@ -30,6 +30,12 @@ describe("Gemini provider failure explanations", () => {
     expect(text).toMatch(/HTTP 403/)
     expect(text).toContain("Try rewriting the title.")
   })
+
+  it("keeps the creator-facing notice as a single formatted banner string", () => {
+    const notice = formatGeminiProviderFailureNotice({ status: 403, message: "forbidden" })
+    expect(notice).toMatch(/HTTP 403/)
+    expect(notice.match(/HTTP 403/g)).toHaveLength(1)
+  })
 })
 
 describe("persisted Gemini model migration", () => {
