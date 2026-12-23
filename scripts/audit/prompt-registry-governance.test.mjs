@@ -115,6 +115,6 @@ test("the checked-in prompt registry passes source, symbol, alias and strategy c
   const result = auditPromptRegistry(process.cwd());
   assert.deepEqual(result.issues, []);
   assert.equal(result.summary.legacyPromptConstantCount, 49);
-  assert.equal(result.summary.geminiExportCount, 73);
+  assert.equal(result.summary.geminiExportCount, 74);
   assert.equal(result.summary.assetStrategyFileCount, 7);
 });
