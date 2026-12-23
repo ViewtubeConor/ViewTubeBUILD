@@ -366,7 +366,7 @@ const toCanonicalModel = (value: string): string =>
 
 const PROVIDER_COMPATIBILITY_MAP: Record<CanonicalModelId, string[]> = {
  "gemini-3.1-pro-preview": ["gemini-3.1-pro-preview", "gemini-3.1-pro", "gemini-3.8-flash"],
- "gemini-3.5-flash-lite": ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.1-flash-lite"],
+ "gemini-3.5-flash-lite": ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"],
  "gemini-3.6-flash": ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"],
  "gemini-3.8-flash": ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"],
  "gemini-3.8-flash-tts": ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"],
@@ -380,7 +380,7 @@ const PROVIDER_COMPATIBILITY_MAP: Record<CanonicalModelId, string[]> = {
  "gemini-3.0-flash": ["gemini-3.0-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"],
 }
 
-const getProviderModelSequence = (canonical: string): string[] => {
+export const getProviderModelSequence = (canonical: string): string[] => {
  const requestedMetadata = getGeminiModel(canonical)
  // Unknown models are attempted exactly as requested; they do not inherit a fallback policy.
  if (!requestedMetadata) return [canonical]
