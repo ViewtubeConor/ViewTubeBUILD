@@ -146,12 +146,13 @@ const secondInvoice = {
 
 test("a checkout and its first invoice share one grant key", () => {
   const checkoutKey = resolveGrantPeriodKey(subscriptionCheckout);
-  const invoiceKey = resolveGrantPeriodKey(firstInvoice);
+  const invoiceKey = resolveGrantPeriodKey({
+    ...firstInvoice,
+    data: { object: { ...firstInvoice.data.object, billing_reason: "subscription_create" } },
+  });
   assert.equal(checkoutKey, "subscription:sub_123:first");
-  assert.equal(invoiceKey, "subscription:sub_123:1700000000");
-  // They are different keys on purpose: the checkout grants, the first invoice
-  // records the period, and the duplicate guard is keyed on the invoice period.
-  assert.notEqual(checkoutKey, invoiceKey);
+  assert.equal(invoiceKey, "subscription:sub_123:first");
+  assert.equal(isDuplicateGrant({ lastGrantPeriodKey: checkoutKey, grantPeriodKey: invoiceKey }), true);
 });
 
 test("a renewal invoice has its own key and is not a duplicate", () => {

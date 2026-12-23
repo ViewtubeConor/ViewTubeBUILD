@@ -192,6 +192,11 @@ export const resolveGrantPeriodKey = (event) => {
     const subscriptionId = String(
       object.subscription || object.lines?.data?.[0]?.parent?.subscription_item_details?.subscription || "",
     ).trim();
+    // The first invoice of a new subscription is the same purchase as its
+    // checkout session, so it shares the checkout's `:first` key.
+    if (subscriptionId && object.billing_reason === "subscription_create") {
+      return `subscription:${subscriptionId}:first`;
+    }
     const periodStart = Number(
       object.period_start
         ?? object.lines?.data?.[0]?.period?.start
