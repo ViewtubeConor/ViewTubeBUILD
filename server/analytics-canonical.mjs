@@ -178,12 +178,15 @@ export const createCanonicalAnalyticsStore = ({ dir } = {}) => {
   return {
     file,
     ingest(payload, options = {}) {
+      const { accountId: rawAccountId, ...batchOptions } = options;
+      const accountId = requireAccountId(rawAccountId);
       const validation = validateIngestPayload(payload);
       if (!validation.ok) return { ok: false, reason: "invalid_payload", errors: validation.errors };
 
-      const batch = buildCanonicalBatch(payload, options);
+      const batch = buildCanonicalBatch(payload, batchOptions);
       const db = load();
-      const channel = (db.channels[batch.channelId] ||= { windows: {} });
+      const account = ((db.accounts ||= {})[accountId] ||= { channels: {} });
+      const channel = (account.channels[batch.channelId] ||= { windows: {} });
       const slot = (channel.windows[batch.window] ||= {});
       const existing = slot[batch.source];
 
@@ -197,9 +200,10 @@ export const createCanonicalAnalyticsStore = ({ dir } = {}) => {
       return { ok: true, batch };
     },
 
-    read({ channelId, window: windowKey, source = null, at = Date.now() } = {}) {
+    read({ accountId: rawAccountId, channelId, window: windowKey, source = null, at = Date.now() } = {}) {
+      const accountId = requireAccountId(rawAccountId);
       const db = load();
-      const slot = db.channels?.[channelId]?.windows?.[windowKey];
+      const slot = db.accounts?.[accountId]?.channels?.[channelId]?.windows?.[windowKey];
       if (!slot) {
         return {
           ok: false,
@@ -229,9 +233,10 @@ export const createCanonicalAnalyticsStore = ({ dir } = {}) => {
     },
 
     /** Every batch a channel holds, for an admin view or a coverage report. */
-    inventory({ channelId } = {}) {
+    inventory({ accountId: rawAccountId, channelId } = {}) {
+      const accountId = requireAccountId(rawAccountId);
       const db = load();
-      const channel = db.channels?.[channelId];
+      const channel = db.accounts?.[accountId]?.channels?.[channelId];
       if (!channel) return [];
       return Object.entries(channel.windows).flatMap(([windowKey, sources]) =>
         Object.values(sources).map((batch) => ({
@@ -240,6 +245,13 @@ export const createCanonicalAnalyticsStore = ({ dir } = {}) => {
           fetchedAt: batch.freshness.fetchedAt,
           ingestedAt: batch.freshness.ingestedAt,
           rows: batch.rows.length,
+          missingMetrics: batch.missingMetrics,
+        })),
+      );
+    },
+  };
+};
+: batch.rows.length,
           missingMetrics: batch.missingMetrics,
         })),
       );

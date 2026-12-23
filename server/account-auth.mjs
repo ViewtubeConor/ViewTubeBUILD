@@ -1043,7 +1043,7 @@ export const handleAccountRoute = async ({ req, res, method, pathname, parsedUrl
     if (String(payload.channelId ?? "") !== connectedChannelId) {
       return json(res, 403, { error: "Analytics may only be imported for your connected channel." }), true;
     }
-    const result = canonicalAnalytics.ingest(payload);
+    const result = canonicalAnalytics.ingest(payload, { accountId: userId });
     if (!result.ok) return json(res, 422, { error: "The import was rejected.", ...result }), true;
     return json(res, 200, {
       ok: true,
@@ -1062,7 +1062,7 @@ export const handleAccountRoute = async ({ req, res, method, pathname, parsedUrl
     const channelId = snapshot?.channelId ?? null;
     if (!channelId) return json(res, 409, { error: "Connect a channel to read analytics." }), true;
     const windowKey = String(parsedUrl?.searchParams?.get("window") || "last_28_days");
-    const read = canonicalAnalytics.read({ channelId, window: windowKey });
+    const read = canonicalAnalytics.read({ accountId: userId, channelId, window: windowKey });
     return json(res, read.ok ? 200 : 404, read), true;
   }
 
@@ -1072,7 +1072,7 @@ export const handleAccountRoute = async ({ req, res, method, pathname, parsedUrl
     const snapshot = await getAccountSnapshotData(userId);
     const channelId = snapshot?.channelId ?? null;
     if (!channelId) return json(res, 409, { error: "Connect a channel to read analytics." }), true;
-    return json(res, 200, { channelId, batches: canonicalAnalytics.inventory({ channelId }) }), true;
+    return json(res, 200, { channelId, batches: canonicalAnalytics.inventory({ accountId: userId, channelId }) }), true;
   }
 
   // --- AI credits -----------------------------------------------------------
