@@ -68,6 +68,23 @@ test('render proxy reconstructs nested paths from Vercel rewrite query params', 
   restore();
 });
 
+test('render proxy rejects dot segments that would escape the render prefix', async () => {
+  const { resolveProxiedRenderTarget } = await import(`./_proxy.mjs?traversal=${Date.now()}`);
+  assert.throws(() => resolveProxiedRenderTarget({
+    url: '/api/vt-e1/render?__vt_render_path=../../ai/chat',
+    headers: { host: 'viewtube.live' },
+  }));
+  assert.throws(() => resolveProxiedRenderTarget({
+    url: '/api/vt-e1/render?__vt_render_path=%2e%2e/%2e%2e/ai/chat',
+    headers: { host: 'viewtube.live' },
+  }));
+  assert.throws(() => resolveProxiedRenderTarget({
+    url: '/api/vt-e1/render-svg-frames?__vt_render_svg_path=..%2Fai%2Ftts',
+    headers: { host: 'viewtube.live' },
+  }));
+  restore();
+});
+
 test('render proxy trims worker URLs and exposes only server-side configuration', async () => {
   process.env.VT_E1_RENDER_SERVICE_URL = 'https://worker.example.com///';
   process.env.VT_E1_RENDER_PROXY_TIMEOUT_MS = '9000';

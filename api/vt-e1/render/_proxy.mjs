@@ -50,13 +50,38 @@ export const getRenderProxyConfig = () => ({
 
 const normalizeRoutedPath = (value) => String(value || '').replace(/^\/+|\/+$/g, '');
 
+// Each routed segment must be a plain name. Dot segments are rejected so the
+// URL cannot climb out of the render prefix to other worker routes (for example
+// the AI endpoints that use the server's Gemini key).
+const SAFE_ROUTED_SEGMENT = /^[A-Za-z0-9._-]+$/;
+
+export class RenderRouteError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'RenderRouteError';
+  }
+}
+
+const assertSafeRoutedPath = (routed) => {
+  for (const segment of routed.split('/')) {
+    if (!SAFE_ROUTED_SEGMENT.test(segment) || segment === '.' || segment === '..') {
+      throw new RenderRouteError('Routed render path contains an invalid segment.');
+    }
+  }
+};
+
 export const resolveProxiedRenderTarget = (req) => {
   const incomingUrl = new URL(req.url || '/', `https://${req.headers?.host || 'viewtube.live'}`);
   const renderPath = normalizeRoutedPath(incomingUrl.searchParams.get('__vt_render_path'));
   const svgPath = normalizeRoutedPath(incomingUrl.searchParams.get('__vt_render_svg_path'));
   let pathname = incomingUrl.pathname;
-  if (renderPath) pathname = `/api/vt-e1/render/${renderPath}`;
-  else if (svgPath) pathname = `/api/vt-e1/render-svg-frames/${svgPath}`;
+  if (renderPath) {
+    assertSafeRoutedPath(renderPath);
+    pathname = `/api/vt-e1/render/${renderPath}`;
+  } else if (svgPath) {
+    assertSafeRoutedPath(svgPath);
+    pathname = `/api/vt-e1/render-svg-frames/${svgPath}`;
+  }
 
   const forwardedUrl = new URL(incomingUrl.toString());
   for (const key of INTERNAL_ROUTE_PARAMS) forwardedUrl.searchParams.delete(key);
