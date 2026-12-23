@@ -10,11 +10,12 @@
  * whatever the Brain actually says.
  */
 
-export type BrainKeyState = "absent" | "valid" | "invalid" | "quota_exhausted" | "unknown"
+export type BrainKeyState = "absent" | "valid" | "invalid" | "permission_denied" | "quota_exhausted" | "unknown"
 
 export type BrainCertificationState =
   | "no_key"
   | "invalid_key"
+  | "permission_denied"
   | "quota_exhausted"
   | "insufficient_evidence"
   | "ready"
@@ -58,6 +59,15 @@ const INVALID_KEY: BrainCertification = {
   headline: "That key was rejected",
   detail: "Google refused the saved key. It may have been revoked, restricted to another project, or pasted incompletely.",
   action: "Paste a fresh key from Google AI Studio. The old one stays saved until the new one validates.",
+  starterQuestion: null,
+  blocking: true,
+}
+
+const PERMISSION_DENIED: BrainCertification = {
+  state: "permission_denied",
+  headline: "Google blocked this key",
+  detail: "The key is saved, but Google returned HTTP 403. Billing may be suspended, the Gemini API may be disabled, or the key may be restricted by HTTP referrer or API settings.",
+  action: "Open Google AI Studio, check billing and API access, then review key restrictions for this site.",
   starterQuestion: null,
   blocking: true,
 }
@@ -108,6 +118,7 @@ const readyState = (evidence: BrainEvidenceSummary): BrainCertification => {
 export const certifyBrainFirstRun = (input: BrainCertificationInput): BrainCertification => {
   if (input.keyState === "absent") return NO_KEY
   if (input.keyState === "invalid") return INVALID_KEY
+  if (input.keyState === "permission_denied") return PERMISSION_DENIED
   if (input.keyState === "quota_exhausted") return QUOTA
   if (input.creditsAvailable === false) {
     return {
@@ -185,6 +196,9 @@ export const keyStateFromValidation = (input: {
 }): BrainKeyState => {
   if (!input.hasKey) return "absent"
   if (input.quotaExhausted) return "quota_exhausted"
+  const error = String(input.validationError || "")
+  if (/403|denied verification|permission|billing|referrer|referer/i.test(error)) return "permission_denied"
+  if (/quota|rate-limited|rate limited/i.test(error)) return "quota_exhausted"
   if (input.validationError) return "invalid"
   return "valid"
 }

@@ -77,7 +77,7 @@ describe("Gemini key validation runtime", () => {
  })
 
  it.each([
-  [{ status: 403, message: "Permission denied" }, /Google denied verification/],
+  [{ status: 403, message: "Permission denied" }, /HTTP 403/],
   [{ status: 429, message: "Resource exhausted" }, /rate-limited verification/],
   [{ status: 503, message: "Service unavailable" }, /temporarily unavailable/],
  ])("saves a credential when verification is degraded: %j", async (error, message) => {

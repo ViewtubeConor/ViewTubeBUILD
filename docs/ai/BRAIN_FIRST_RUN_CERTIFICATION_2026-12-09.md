@@ -14,6 +14,7 @@ headline, explanation, and remedy:
 | --- | --- | --- |
 | `no_key` | no key saved in this browser | open key settings, or use a hosted plan |
 | `invalid_key` | Google rejected the key | paste a fresh key from AI Studio |
+| `permission_denied` | Google returned HTTP 403 for billing, API access, or key/referrer restrictions | check AI Studio billing, enable the Gemini API, review key restrictions |
 | `quota_exhausted` | key works, quota is spent (or the account's credit balance is zero) | wait for the window, raise the limit, or top up |
 | `insufficient_evidence` | the key works but there is nothing to answer from | connect the channel or import a CSV |
 | `ready` | key plus evidence | a starter question that the evidence can support |

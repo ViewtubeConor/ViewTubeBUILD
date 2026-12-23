@@ -54,7 +54,7 @@ export const BrainFirstRunCard: React.FC<{
         <p className="mt-2 text-sm text-slate-300">{certification.action}</p>
       )}
 
-      {(certification.state === "no_key" || certification.state === "invalid_key") && (
+      {(certification.state === "no_key" || certification.state === "invalid_key" || certification.state === "permission_denied") && (
         <div className="mt-3">
           <GeminiKeySettings
             trigger={

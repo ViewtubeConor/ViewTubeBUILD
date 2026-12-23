@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { getVaultKey, setVaultKey } from '../services/keyVault';
 import { reportDiagnostic } from '../services/diagnostics';
 import { classifyGeminiKeyValidationError } from './geminiKeyValidation';
@@ -22,6 +22,7 @@ interface GeminiKeyContextType {
   isValidating: boolean;
   validateAndSaveKey: (key: string) => Promise<boolean>;
   validationError: string | null;
+  readValidationError: () => string | null;
   keyStatus: GeminiKeyStatus;
 }
 
@@ -30,8 +31,14 @@ const GeminiKeyContext = createContext<GeminiKeyContextType | undefined>(undefin
 export const GeminiKeyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [apiKey, setApiKeyState] = useState<string | null>(null);
   const [isValidating, setIsValidating] = useState(false);
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [validationError, setValidationErrorState] = useState<string | null>(null);
+  const validationErrorRef = useRef<string | null>(null);
   const [keyStatus, setKeyStatus] = useState<GeminiKeyStatus>(initialGeminiKeyStatus(false));
+  const setValidationError = (value: string | null) => {
+    validationErrorRef.current = value;
+    setValidationErrorState(value);
+  };
+  const readValidationError = () => validationErrorRef.current;
 
   const dispatchKeyEvent = (event: GeminiKeyEvent) => {
     setKeyStatus((current) => nextGeminiKeyStatus(current, event));
@@ -206,7 +213,7 @@ export const GeminiKeyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             : 'unknown';
       dispatchKeyEvent({ type: 'validation_failed', failureClass: statusFailureClass });
       if (permissionDenied) {
-        setValidationError('Key saved locally, but Google denied verification. Check that Gemini API access is enabled and the project has permission.');
+        setValidationError('Key saved locally, but Google denied verification. HTTP 403 usually means billing is suspended, the Gemini API is not enabled, or the key has HTTP referrer or API restrictions.');
       } else if (rateLimited) {
         setValidationError('Key saved locally, but Google rate-limited verification. Retry later; generation quota is checked separately when an AI feature runs.');
       } else if (providerUnavailable) {
@@ -228,7 +235,7 @@ export const GeminiKeyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               : "Gemini API key was saved locally, but provider verification could not be completed.",
         whatItMeans: "Key storage succeeded, but provider connectivity is not confirmed.",
         whatToCheck: permissionDenied
-          ? ["Enable the Gemini API for the key's project.", "Check project permissions and API restrictions."]
+          ? ["Check Google AI Studio billing status.", "Enable the Gemini API for the key's project.", "Review HTTP referrer and API key restrictions."]
           : rateLimited
             ? ["Wait before retrying model discovery.", "Check provider quota and rate limits separately from key storage."]
             : ["Retry provider verification later.", "Check network access and Gemini API availability."],
@@ -240,7 +247,7 @@ export const GeminiKeyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           expected: "Google verifies the credential through model discovery",
           actual: permissionDenied ? "Provider denied verification" : rateLimited ? "Provider rate-limited verification" : providerUnavailable ? "Provider unavailable" : "Provider verification unavailable",
           recommendedActions: permissionDenied
-            ? ["Enable the Gemini API for the key's project.", "Check project permissions and API restrictions."]
+            ? ["Check Google AI Studio billing status.", "Enable the Gemini API for the key's project.", "Review HTTP referrer and API key restrictions."]
             : rateLimited
               ? ["Wait before retrying model discovery.", "Check provider quota and rate limits separately from key storage."]
               : ["Retry provider verification later.", "Check network access and Gemini API availability."],
@@ -260,6 +267,7 @@ export const GeminiKeyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       isValidating,
       validateAndSaveKey,
       validationError,
+      readValidationError,
       keyStatus
     }}>
       {children}

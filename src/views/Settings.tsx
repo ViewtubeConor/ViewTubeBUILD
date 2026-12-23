@@ -49,7 +49,7 @@ const Settings: React.FC = () => {
   const navigate = useNavigate()
   const location = useLocation()
   const account = useUnifiedAccount()
-  const { validateAndSaveKey } = useGeminiKey()
+  const { validateAndSaveKey, readValidationError } = useGeminiKey()
   const { authState, channelConnection, channelIdentity, connectChannel, disconnectChannel } = useBrain()
   const isAuth = account.snapshot.authentication.status === "authenticated" || authState.isAuthenticated
 
@@ -191,7 +191,10 @@ const Settings: React.FC = () => {
       return
     }
     setGeminiKey("")
-    setSettingsSaveStatus("Gemini API key validated and saved in this browser's key vault.")
+    setSettingsSaveStatus(
+      readValidationError()
+        || "Gemini API key validated and saved in this browser's key vault.",
+    )
     window.dispatchEvent(new Event("yt_settings_updated"))
   }
 
