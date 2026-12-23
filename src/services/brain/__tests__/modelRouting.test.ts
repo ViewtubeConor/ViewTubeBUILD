@@ -9,12 +9,12 @@ const resolve = (preference: string, capability: ModelCapability) =>
  resolveModelForCapability({ preference, capability })
 
 describe("resolveModelForCapability", () => {
- it("reports the blanket text policy overriding a creator's pro preference", () => {
+ it("honors a creator's known-compatible pro preference for text", () => {
   const resolution = resolve("gemini-3.1-pro", "text")
-  expect(resolution.served).toBe("gemini-3.1-flash-lite")
-  expect(resolution.substituted).toBe(true)
-  expect(resolution.reason).toBe("capability_policy_override")
-  expect(isSurprisingSubstitution(resolution)).toBe(true)
+  expect(resolution.served).toBe("gemini-3.1-pro")
+  expect(resolution.substituted).toBe(false)
+  expect(resolution.reason).toBe("honoured")
+  expect(isSurprisingSubstitution(resolution)).toBe(false)
  })
 
  it("does not call it a substitution when the policy matches the preference", () => {
@@ -34,11 +34,15 @@ describe("resolveModelForCapability", () => {
  })
 
  it("honours the preference for capabilities with no policy", () => {
-  for (const capability of ["tts", "live"] as const) {
-   const resolution = resolve("gemini-3.1-pro", capability)
-   expect(resolution.served).toBe("gemini-3.1-pro")
-   expect(resolution.substituted).toBe(false)
-  }
+  const resolution = resolve("gemini-3.1-pro", "live")
+  expect(resolution.served).toBe("gemini-3.1-pro")
+  expect(resolution.substituted).toBe(false)
+ })
+
+ it("routes TTS requests to the current Gemini TTS model", () => {
+  const resolution = resolve("gemini-3.1-pro", "tts")
+  expect(resolution.served).toBe("gemini-3.8-flash-tts")
+  expect(resolution.substituted).toBe(true)
  })
 
  it("always reports both the requested and served model so measurements are attributable", () => {

@@ -2,6 +2,7 @@
 // isLoginAbortError now lives in services/auth/loginErrors so VtSyncControllerPanel
 // (and any other login catch site) can classify aborts the same way.
 import { isLoginAbortError } from "../services/auth/loginErrors"
+import { DEFAULT_GEMINI_TEXT_MODEL, migratePersistedGeminiModelId } from "../services/geminiModelGovernance"
 // recordDiagnostic writes into the buffer the DiagnosticOverlay reads — used
 // for the post-login boot-timing markers so mobile users can see exactly
 // where the freeze lands without a Mac + USB DevTools session.
@@ -416,7 +417,7 @@ export const GlobalDataProvider: React.FC<{ children: ReactNode }> = ({
   useState<AnalyticsSyncAction | null>(null)
  const [activeSyncButtonId, setActiveSyncButtonId] = useState<string | null>(null)
  const [syncBatch, setSyncBatch] = useState<VideoSyncBatchState>(defaultSyncBatch)
- const [aiModel, setAiModel] = useState<string>("gemini-3.1-flash-lite")
+ const [aiModel, setAiModel] = useState<string>(DEFAULT_GEMINI_TEXT_MODEL)
  const loginBootPromiseRef = useRef<Promise<void> | null>(null)
  const hydratedFromStorageRef = useRef(false)
 
@@ -439,7 +440,9 @@ export const GlobalDataProvider: React.FC<{ children: ReactNode }> = ({
    setLastSyncComplete(localStorage.getItem("yt_analytics_last_sync") || null)
    try {
     const model = localStorage.getItem("vt_ai_model")
-    if (model) setAiModel(model)
+    const migrated = migratePersistedGeminiModelId(model || DEFAULT_GEMINI_TEXT_MODEL)
+    setAiModel(migrated)
+    if (model !== migrated) localStorage.setItem("vt_ai_model", migrated)
    } catch { /* ignore */ }
    try {
     const raw = localStorage.getItem("vt_video_sync_batch_state")
