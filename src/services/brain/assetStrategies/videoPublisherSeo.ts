@@ -75,9 +75,15 @@ export const videoPublisherSeoStrategy: AssetGeneratorStrategy<SeoResult> = {
  ].join("\n"),
  toGradeableText: output => [
   output.titleSets?.map(item => item.title).join("\n") || "",
+  output.titleSets?.map(item => [item.thumbnailPrompt, item.thumbnailText].join("\n")).join("\n") || "",
   output.description || "",
   output.tags || "",
   output.titleSets?.map(item => [item.description, item.tags].join("\n")).join("\n") || "",
+  (output.pinnedComment || []).join("\n"),
+  (output.communityPost || []).join("\n"),
+  output.shortsScript || "",
+  output.educationMoments || "",
+  output.social ? [output.social.twitter, output.social.email].join("\n") : "",
  ].join("\n"),
  rubric: (output): RubricFinding[] => {
   const findings: RubricFinding[] = []
