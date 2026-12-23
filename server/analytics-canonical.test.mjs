@@ -21,6 +21,8 @@ import {
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vt-analytics-canon-"));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
+const ACCOUNT = "vtu_account_a";
+
 const rows = [
   { date: "2026-12-01", views: 1200, watchTimeMinutes: 3400, impressions: 9000, likes: 40 },
   { date: "2026-12-02", views: 1500, watchTimeMinutes: 4100, impressions: 11000, likes: 55 },
@@ -84,17 +86,24 @@ test("a batch reporting every metric is not marked partial", () => {
 
 test("the store refuses invalid payloads instead of writing them", () => {
   const store = createCanonicalAnalyticsStore({ dir });
-  const result = store.ingest({ channelId: "UC_test" });
+  const result = store.ingest({ channelId: "UC_test" }, { accountId: ACCOUNT });
   assert.equal(result.ok, false);
   assert.equal(result.reason, "invalid_payload");
 });
 
+test("the store refuses to operate without an account", () => {
+  const store = createCanonicalAnalyticsStore({ dir });
+  assert.throws(() => store.ingest(payload(), {}), /accountId is required/);
+  assert.throws(() => store.read({ channelId: "UC_test", window: "last_28_days" }), /accountId is required/);
+  assert.throws(() => store.inventory({ channelId: "UC_test" }), /accountId is required/);
+});
+
 test("ingest then read returns the batch with freshness and provenance", () => {
   const store = createCanonicalAnalyticsStore({ dir });
-  const written = store.ingest(payload());
+  const written = store.ingest(payload(), { accountId: ACCOUNT });
   assert.equal(written.ok, true);
 
-  const read = store.read({ channelId: "UC_test", window: "last_28_days", at: Date.parse("2026-12-09T12:00:00.000Z") });
+  const read = store.read({ accountId: ACCOUNT, channelId: "UC_test", window: "last_28_days", at: Date.parse("2026-12-09T12:00:00.000Z") });
   assert.equal(read.ok, true);
   assert.equal(read.rows.length, 2);
   assert.equal(read.freshness.stale, false);
@@ -103,9 +112,32 @@ test("ingest then read returns the batch with freshness and provenance", () => {
   assert.equal(read.summary.totals.views, 2700);
 });
 
+test("two accounts connected to the same channel do not share analytics", () => {
+  const isolatedDir = fs.mkdtempSync(path.join(os.tmpdir(), "vt-analytics-scope-"));
+  try {
+    const store = createCanonicalAnalyticsStore({ dir: isolatedDir });
+    store.ingest(payload({ fetchedAt: "2026-12-09T06:00:00.000Z" }), { accountId: "vtu_account_a" });
+    const other = store.ingest(
+      payload({ fetchedAt: "2026-12-08T06:00:00.000Z", rows: [{ date: "2026-12-01", views: 5 }] }),
+      { accountId: "vtu_account_b" },
+    );
+    // Account B's older fetch is not blocked by account A's newer one.
+    assert.equal(other.ok, true);
+
+    const readA = store.read({ accountId: "vtu_account_a", channelId: "UC_test", window: "last_28_days" });
+    const readB = store.read({ accountId: "vtu_account_b", channelId: "UC_test", window: "last_28_days" });
+    assert.equal(readA.summary.totals.views, 2700);
+    assert.equal(readB.summary.totals.views, 5);
+    assert.equal(store.inventory({ accountId: "vtu_account_a", channelId: "UC_test" }).length, 1);
+    assert.equal(store.inventory({ accountId: "vtu_account_b", channelId: "UC_test" }).length, 1);
+  } finally {
+    fs.rmSync(isolatedDir, { recursive: true, force: true });
+  }
+});
+
 test("reading a window that never arrived says so, with every metric missing", () => {
   const store = createCanonicalAnalyticsStore({ dir });
-  const read = store.read({ channelId: "UC_test", window: "last_7_days" });
+  const read = store.read({ accountId: ACCOUNT, channelId: "UC_test", window: "last_7_days" });
   assert.equal(read.ok, false);
   assert.equal(read.reason, "no_data");
   assert.deepEqual(read.missingMetrics, [...CANONICAL_METRICS]);
@@ -115,36 +147,36 @@ test("reading a window that never arrived says so, with every metric missing", (
 
 test("a stale batch is flagged on read rather than hidden", () => {
   const store = createCanonicalAnalyticsStore({ dir });
-  const read = store.read({ channelId: "UC_test", window: "last_28_days", at: Date.parse("2026-12-20T00:00:00.000Z") });
+  const read = store.read({ accountId: ACCOUNT, channelId: "UC_test", window: "last_28_days", at: Date.parse("2026-12-20T00:00:00.000Z") });
   assert.equal(read.freshness.stale, true);
   assert.equal(read.rows.length, 2, "stale data is still returned, with its age attached");
 });
 
 test("replaying the same fetch is idempotent", () => {
   const store = createCanonicalAnalyticsStore({ dir });
-  const first = store.ingest(payload());
-  const second = store.ingest(payload());
+  const first = store.ingest(payload(), { accountId: ACCOUNT });
+  const second = store.ingest(payload(), { accountId: ACCOUNT });
   assert.equal(first.ok, true);
   assert.equal(second.ok, true);
-  assert.equal(store.inventory({ channelId: "UC_test" }).length, 1);
+  assert.equal(store.inventory({ accountId: ACCOUNT, channelId: "UC_test" }).length, 1);
 });
 
 test("an older fetch cannot overwrite a newer one", () => {
   const store = createCanonicalAnalyticsStore({ dir });
-  store.ingest(payload({ fetchedAt: "2026-12-09T09:00:00.000Z" }));
-  const older = store.ingest(payload({ fetchedAt: "2026-12-08T09:00:00.000Z" }));
+  store.ingest(payload({ fetchedAt: "2026-12-09T09:00:00.000Z" }), { accountId: ACCOUNT });
+  const older = store.ingest(payload({ fetchedAt: "2026-12-08T09:00:00.000Z" }), { accountId: ACCOUNT });
   assert.equal(older.ok, false);
   assert.equal(older.reason, "older_than_incumbent");
-  const read = store.read({ channelId: "UC_test", window: "last_28_days" });
+  const read = store.read({ accountId: ACCOUNT, channelId: "UC_test", window: "last_28_days" });
   assert.equal(read.freshness.fetchedAt, "2026-12-09T09:00:00.000Z");
 });
 
 test("two sources for one window are kept separately and the newest read wins", () => {
   const store = createCanonicalAnalyticsStore({ dir });
-  store.ingest(payload({ source: "csv_import", fetchedAt: "2026-12-09T08:00:00.000Z", importer: "csv" }));
-  const read = store.read({ channelId: "UC_test", window: "last_28_days" });
+  store.ingest(payload({ source: "csv_import", fetchedAt: "2026-12-09T08:00:00.000Z", importer: "csv" }), { accountId: ACCOUNT });
+  const read = store.read({ accountId: ACCOUNT, channelId: "UC_test", window: "last_28_days" });
   assert.equal(read.provenance.source, "youtube_analytics_api");
-  const bySource = store.read({ channelId: "UC_test", window: "last_28_days", source: "csv_import" });
+  const bySource = store.read({ accountId: ACCOUNT, channelId: "UC_test", window: "last_28_days", source: "csv_import" });
   assert.equal(bySource.provenance.importer, "csv");
-  assert.equal(store.inventory({ channelId: "UC_test" }).length, 2);
+  assert.equal(store.inventory({ accountId: ACCOUNT, channelId: "UC_test" }).length, 2);
 });
