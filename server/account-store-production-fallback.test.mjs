@@ -15,26 +15,9 @@ test.after(async () => {
   await rm(tempRoot, { recursive: true, force: true });
 });
 
-test("production account storage initializes without DATABASE_URL and uses its file fallback", async () => {
-  await store.initAccountStore();
-
-  const state = `oauth-state-${Date.now()}`;
-  const expected = {
-    state,
-    codeVerifier: "verifier",
-    nonce: "nonce",
-    intent: "connect",
-    returnTo: "/account",
-    expiresAt: new Date(Date.now() + 60_000).toISOString(),
-  };
-
-  await store.saveOAuthState(expected);
-  const consumed = await store.consumeOAuthState(state);
-
-  assert.deepEqual(consumed, {
-    codeVerifier: expected.codeVerifier,
-    nonce: expected.nonce,
-    intent: expected.intent,
-    returnTo: expected.returnTo,
-  });
+test("production account storage refuses to initialize without DATABASE_URL", async () => {
+  await assert.rejects(
+    () => store.initAccountStore(),
+    /DATABASE_URL is required for production account storage/,
+  );
 });

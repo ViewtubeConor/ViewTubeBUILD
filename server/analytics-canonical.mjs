@@ -12,8 +12,8 @@
 //   * a read returns the batch plus its freshness and the list of metrics the
 //     batch did not contain, so a consumer can say "not reported" instead of
 //     drawing a zero;
-//   * ingestion is idempotent per (channel, window, source, fetchedAt) so a
-//     retry replaces rather than duplicates.
+//   * ingestion is idempotent per (account, channel, window, source, fetchedAt)
+//     so a retry replaces rather than duplicates.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -153,10 +153,16 @@ export const summarizeBatch = (batch) => {
   return { totals, missingMetrics: batch.missingMetrics ?? [], rows: batch.rows.length };
 };
 
+const requireAccountId = (value) => {
+  const accountId = String(value ?? "").trim();
+  if (!accountId) throw new Error("accountId is required");
+  return accountId;
+};
+
 /**
- * File-backed store. One JSON document, keyed by channel, holding the newest
- * batch per (window, source). Ingestion is idempotent: the same
- * (channel, window, source, fetchedAt) replaces the previous copy.
+ * File-backed store. One JSON document, keyed by account then channel, holding
+ * the newest batch per (window, source). Ingestion is idempotent: the same
+ * (account, channel, window, source, fetchedAt) replaces the previous copy.
  */
 export const createCanonicalAnalyticsStore = ({ dir } = {}) => {
   const root = dir || process.env.ACCOUNT_STORE_DIR || path.join(process.cwd(), ".viewtube-data");
@@ -166,7 +172,7 @@ export const createCanonicalAnalyticsStore = ({ dir } = {}) => {
     try {
       return JSON.parse(fs.readFileSync(file, "utf8"));
     } catch {
-      return { version: 1, channels: {} };
+      return { version: 1, accounts: {} };
     }
   };
 
@@ -178,12 +184,15 @@ export const createCanonicalAnalyticsStore = ({ dir } = {}) => {
   return {
     file,
     ingest(payload, options = {}) {
+      const { accountId: rawAccountId, ...batchOptions } = options;
+      const accountId = requireAccountId(rawAccountId);
       const validation = validateIngestPayload(payload);
       if (!validation.ok) return { ok: false, reason: "invalid_payload", errors: validation.errors };
 
-      const batch = buildCanonicalBatch(payload, options);
+      const batch = buildCanonicalBatch(payload, batchOptions);
       const db = load();
-      const channel = (db.channels[batch.channelId] ||= { windows: {} });
+      const account = ((db.accounts ||= {})[accountId] ||= { channels: {} });
+      const channel = (account.channels[batch.channelId] ||= { windows: {} });
       const slot = (channel.windows[batch.window] ||= {});
       const existing = slot[batch.source];
 
@@ -197,9 +206,10 @@ export const createCanonicalAnalyticsStore = ({ dir } = {}) => {
       return { ok: true, batch };
     },
 
-    read({ channelId, window: windowKey, source = null, at = Date.now() } = {}) {
+    read({ accountId: rawAccountId, channelId, window: windowKey, source = null, at = Date.now() } = {}) {
+      const accountId = requireAccountId(rawAccountId);
       const db = load();
-      const slot = db.channels?.[channelId]?.windows?.[windowKey];
+      const slot = db.accounts?.[accountId]?.channels?.[channelId]?.windows?.[windowKey];
       if (!slot) {
         return {
           ok: false,
@@ -229,9 +239,10 @@ export const createCanonicalAnalyticsStore = ({ dir } = {}) => {
     },
 
     /** Every batch a channel holds, for an admin view or a coverage report. */
-    inventory({ channelId } = {}) {
+    inventory({ accountId: rawAccountId, channelId } = {}) {
+      const accountId = requireAccountId(rawAccountId);
       const db = load();
-      const channel = db.channels?.[channelId];
+      const channel = db.accounts?.[accountId]?.channels?.[channelId];
       if (!channel) return [];
       return Object.entries(channel.windows).flatMap(([windowKey, sources]) =>
         Object.values(sources).map((batch) => ({

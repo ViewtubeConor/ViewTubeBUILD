@@ -49,6 +49,8 @@ const PROSE_INTEGER_MAXIMUM = 12
 const COMMON_WINDOW_DAYS = new Set([7, 14, 28, 30, 60, 90, 180, 365])
 
 const NUMERIC_TOKEN = /\d[\d,]*(?:\.\d+)?\s?[KkMmBb]?%?/g
+/** Planning markers such as 00:15 or 1:02:03 are structure, not evidence claims. */
+const TIMECODE = /\b\d{1,2}:\d{2}(?::\d{2})?\b/g
 
 export const parseNumericToken = (raw: string): NumericClaim | null => {
  const token = raw.trim()
@@ -134,7 +136,8 @@ export const auditNumericClaims = (input: {
  const unverifiedDerived: NumericClaim[] = []
  const seen = new Set<string>()
 
- for (const raw of input.text.match(NUMERIC_TOKEN) || []) {
+ const claimText = String(input.text ?? "").replace(TIMECODE, " ")
+ for (const raw of claimText.match(NUMERIC_TOKEN) || []) {
   const claim = parseNumericToken(raw)
   if (!claim || seen.has(claim.token)) continue
   seen.add(claim.token)

@@ -179,6 +179,7 @@ const updateFileDb = async (mutator) => {
 export const initAccountStore = async () => {
   if (initialized) return;
   if (!DATABASE_URL) {
+    if (process.env.NODE_ENV === "production") throw new Error("DATABASE_URL is required for production account storage.");
     await ensureFileDb();
     initialized = true;
     return;
