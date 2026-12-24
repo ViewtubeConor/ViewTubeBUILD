@@ -12,8 +12,8 @@
 //   * a read returns the batch plus its freshness and the list of metrics the
 //     batch did not contain, so a consumer can say "not reported" instead of
 //     drawing a zero;
-//   * ingestion is idempotent per (channel, window, source, fetchedAt) so a
-//     retry replaces rather than duplicates.
+//   * ingestion is idempotent per (account, channel, window, source, fetchedAt)
+//     so a retry replaces rather than duplicates.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -153,10 +153,16 @@ export const summarizeBatch = (batch) => {
   return { totals, missingMetrics: batch.missingMetrics ?? [], rows: batch.rows.length };
 };
 
+const requireAccountId = (value) => {
+  const accountId = String(value ?? "").trim();
+  if (!accountId) throw new Error("accountId is required");
+  return accountId;
+};
+
 /**
- * File-backed store. One JSON document, keyed by channel, holding the newest
- * batch per (window, source). Ingestion is idempotent: the same
- * (channel, window, source, fetchedAt) replaces the previous copy.
+ * File-backed store. One JSON document, keyed by account then channel, holding
+ * the newest batch per (window, source). Ingestion is idempotent: the same
+ * (account, channel, window, source, fetchedAt) replaces the previous copy.
  */
 export const createCanonicalAnalyticsStore = ({ dir } = {}) => {
   const root = dir || process.env.ACCOUNT_STORE_DIR || path.join(process.cwd(), ".viewtube-data");
@@ -166,7 +172,7 @@ export const createCanonicalAnalyticsStore = ({ dir } = {}) => {
     try {
       return JSON.parse(fs.readFileSync(file, "utf8"));
     } catch {
-      return { version: 1, channels: {} };
+      return { version: 1, accounts: {} };
     }
   };
 
@@ -245,13 +251,6 @@ export const createCanonicalAnalyticsStore = ({ dir } = {}) => {
           fetchedAt: batch.freshness.fetchedAt,
           ingestedAt: batch.freshness.ingestedAt,
           rows: batch.rows.length,
-          missingMetrics: batch.missingMetrics,
-        })),
-      );
-    },
-  };
-};
-: batch.rows.length,
           missingMetrics: batch.missingMetrics,
         })),
       );

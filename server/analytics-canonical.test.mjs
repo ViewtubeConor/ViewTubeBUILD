@@ -147,7 +147,13 @@ test("reading a window that never arrived says so, with every metric missing", (
 
 test("a stale batch is flagged on read rather than hidden", () => {
   const store = createCanonicalAnalyticsStore({ dir });
-  const read = store.read({ accountId: ACCOUNT, channelId: "UC_test", window: "last_28_days", at: Date.parse("2026-12-20T00:00:00.000Z") });
+  store.ingest(payload(), { accountId: ACCOUNT });
+  const read = store.read({
+    accountId: ACCOUNT,
+    channelId: "UC_test",
+    window: "last_28_days",
+    at: Date.now() + 48 * 60 * 60 * 1000,
+  });
   assert.equal(read.freshness.stale, true);
   assert.equal(read.rows.length, 2, "stale data is still returned, with its age attached");
 });
