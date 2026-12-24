@@ -106,4 +106,13 @@ describe("auditNumericClaims", () => {
   const audit = auditNumericClaims({ text: "You have 12,000 subscribers.", evidence: {} })
   expect(audit.fabricated.map((claim) => claim.token)).toContain("12,000")
  })
+
+ it("does not treat MM:SS or HH:MM:SS planning markers as numeric claims", () => {
+  const audit = auditNumericClaims({
+   text: "00:15 — What failed first?\n1:02:03 — Which measurement confirms the repair?",
+   evidence: {},
+  })
+  expect(audit.fabricated).toHaveLength(0)
+  expect(audit.unverifiedDerived).toHaveLength(0)
+ })
 })

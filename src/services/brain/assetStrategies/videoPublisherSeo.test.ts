@@ -55,4 +55,10 @@ describe("Video Publisher SEO strategy", () => {
    "tags_required",
   ])
  })
+ it("includes education moments in gradeable publishing text", () => {
+  const text = videoPublisherSeoStrategy.toGradeableText({
+   educationMoments: "00:15 — What failed first?",
+  } as any)
+  expect(text).toContain("00:15 — What failed first?")
+ })
 })
